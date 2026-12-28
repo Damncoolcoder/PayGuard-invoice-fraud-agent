@@ -1,0 +1,18 @@
+# Secrets & local environment
+.env
+.env.*
+!.env.example
+
+# Dependencies & local build artifacts (rebuilt cleanly inside Dockerfile)
+node_modules/
+dist/
+client/dist/
+
+# Git & misc files
+.git/
+.gitignore
+*.log
+.DS_Store
+Thumbs.db
+tmp/
+uploads/
