@@ -15,6 +15,17 @@ const RULE_TITLES: Record<Flag['code'], string> = {
   R8: 'Missing or Unreadable Field',
 };
 
+const RULE_CATALOG: Array<{ code: Flag['code']; label: string }> = [
+  { code: 'R1', label: 'Duplicate Check' },
+  { code: 'R2', label: 'Bank / IFSC Match' },
+  { code: 'R3', label: 'PO Price & Qty' },
+  { code: 'R4', label: 'Tax + Total Math' },
+  { code: 'R5', label: 'GSTIN Format' },
+  { code: 'R6', label: 'Vendor Master' },
+  { code: 'R7', label: 'PO Line Match' },
+  { code: 'R8', label: 'Required Fields' },
+];
+
 interface ResultPageProps {
   caseRecord: PublicCaseRecord | null;
   loading: boolean;
@@ -348,9 +359,31 @@ export function ResultPage({
           {caseRecord.flags.length === 1 ? 'flag' : 'flags'})
         </h3>
         <p className="section-subtitle">
-          Deterministic server code runs all 8 checks (R1–R8) and sets the risk level. The AI agent
-          cannot change flags, risk level, or status.
+          Deterministic server code runs all 8 FinTech controls (R1–R8) and sets the risk level.
+          The AI agent cannot change flags, risk level, or status.
         </p>
+
+        <div className="rules-matrix" aria-label="8 deterministic compliance checks">
+          {RULE_CATALOG.map((rule) => {
+            const hit = caseRecord.flags.find((f) => f.code === rule.code);
+            const stateClass = hit
+              ? hit.severity === 'High'
+                ? 'rule-chip-high'
+                : hit.severity === 'Needs review'
+                  ? 'rule-chip-review'
+                  : 'rule-chip-medium'
+              : 'rule-chip-pass';
+            return (
+              <div key={rule.code} className={`rule-chip ${stateClass}`}>
+                <span className="mono" style={{ fontWeight: 700 }}>
+                  {rule.code}
+                </span>
+                <span className="rule-chip-label">{rule.label}</span>
+                <span className="rule-chip-state">{hit ? hit.severity.toUpperCase() : 'PASS'}</span>
+              </div>
+            );
+          })}
+        </div>
 
         {caseRecord.flags.length === 0 ? (
           <div className="alert alert-success">
@@ -499,7 +532,11 @@ export function ResultPage({
 
       {/* Side-by-side Invoice & Purchase Order */}
       <div className="side-by-side-grid">
-        <DocumentCard title="Vendor Invoice" doc={caseRecord.invoice} />
+        <DocumentCard
+          title="Vendor Invoice"
+          doc={caseRecord.invoice}
+          compareTo={caseRecord.purchaseOrder}
+        />
         <DocumentCard title="Purchase Order" doc={caseRecord.purchaseOrder} />
       </div>
     </div>

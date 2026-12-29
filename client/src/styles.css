@@ -918,6 +918,157 @@ button {
   word-break: break-word;
 }
 
+/* FinTech KPI strip, 8-rule matrix, and field mismatch highlights */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.kpi-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kpi-card-accent {
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+  border-color: #1e3a8a;
+  color: #ffffff;
+}
+
+.kpi-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.kpi-card-accent .kpi-label {
+  color: #bfdbfe;
+}
+
+.kpi-value {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.kpi-card-accent .kpi-value {
+  color: #ffffff;
+}
+
+.rules-matrix {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.rule-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.rule-chip-label {
+  flex: 1;
+  color: var(--text);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rule-chip-state {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  border-radius: 999px;
+}
+
+.rule-chip-pass {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.rule-chip-pass .rule-chip-state {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.rule-chip-high {
+  background: #fef2f2;
+  border-color: #fca5a5;
+}
+
+.rule-chip-high .rule-chip-state {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.rule-chip-medium {
+  background: #fffbeb;
+  border-color: #fcd34d;
+}
+
+.rule-chip-medium .rule-chip-state {
+  background: #d97706;
+  color: #ffffff;
+}
+
+.rule-chip-review {
+  background: #f5f3ff;
+  border-color: #c4b5fd;
+}
+
+.rule-chip-review .rule-chip-state {
+  background: #7c3aed;
+  color: #ffffff;
+}
+
+.field-mismatch {
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+}
+
+.diff-tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.row-mismatch {
+  background: #fffbeb;
+}
+
+.totals-mismatch {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
 .side-by-side-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1051,7 +1202,9 @@ button {
 }
 
 @media (max-width: 768px) {
-  .steps-bar {
+  .steps-bar,
+  .kpi-strip,
+  .rules-matrix {
     grid-template-columns: repeat(2, 1fr);
   }
 

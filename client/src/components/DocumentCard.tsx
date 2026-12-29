@@ -18,9 +18,25 @@ function renderValue(value: string | null, mono = false) {
 interface DocumentCardProps {
   title: string;
   doc: PublicExtractedDocument;
+  compareTo?: PublicExtractedDocument;
 }
 
-export function DocumentCard({ title, doc }: DocumentCardProps) {
+export function DocumentCard({ title, doc, compareTo }: DocumentCardProps) {
+  const isDiff = (a: string | number | null, b: string | number | null | undefined) => {
+    if (!compareTo || b === undefined) return false;
+    if (a === null && b === null) return false;
+    return String(a ?? '').trim().toUpperCase() !== String(b ?? '').trim().toUpperCase();
+  };
+
+  const bankDiff = isDiff(doc.bankAccount, compareTo?.bankAccount);
+  const ifscDiff = isDiff(doc.ifsc, compareTo?.ifsc);
+  const gstinDiff = isDiff(doc.gstin, compareTo?.gstin);
+  const totalDiff =
+    compareTo !== undefined &&
+    doc.total !== null &&
+    compareTo.total !== null &&
+    Math.abs(doc.total - compareTo.total) > 1;
+
   return (
     <section className="card doc-card">
       <div className="doc-card-header">
@@ -42,8 +58,10 @@ export function DocumentCard({ title, doc }: DocumentCardProps) {
           <dt>Vendor Name</dt>
           <dd>{renderValue(doc.vendorName)}</dd>
         </div>
-        <div className="field-row">
-          <dt>GSTIN</dt>
+        <div className={`field-row${gstinDiff ? ' field-mismatch' : ''}`}>
+          <dt>
+            GSTIN {gstinDiff && <span className="diff-tag">Differs</span>}
+          </dt>
           <dd>{renderValue(doc.gstin, true)}</dd>
         </div>
         <div className="field-row">
@@ -54,12 +72,16 @@ export function DocumentCard({ title, doc }: DocumentCardProps) {
           <dt>Date</dt>
           <dd>{renderValue(doc.date)}</dd>
         </div>
-        <div className="field-row">
-          <dt>Bank Account</dt>
+        <div className={`field-row${bankDiff ? ' field-mismatch' : ''}`}>
+          <dt>
+            Bank Account {bankDiff && <span className="diff-tag">Mismatch</span>}
+          </dt>
           <dd>{renderValue(doc.bankAccount, true)}</dd>
         </div>
-        <div className="field-row">
-          <dt>IFSC Code</dt>
+        <div className={`field-row${ifscDiff ? ' field-mismatch' : ''}`}>
+          <dt>
+            IFSC Code {ifscDiff && <span className="diff-tag">Mismatch</span>}
+          </dt>
           <dd>{renderValue(doc.ifsc, true)}</dd>
         </div>
       </dl>
@@ -80,39 +102,55 @@ export function DocumentCard({ title, doc }: DocumentCardProps) {
                 </tr>
               </thead>
               <tbody>
-                {doc.lineItems.map((item, idx) => (
-                  <tr key={`${item.description ?? 'item'}-${idx}`}>
-                    <td>{renderValue(item.description)}</td>
-                    <td className="num">
-                      {item.quantity === null ? (
-                        <span className="null-value">null</span>
-                      ) : (
-                        item.quantity
-                      )}
-                    </td>
-                    <td className="num">
-                      {item.unitPrice === null ? (
-                        <span className="null-value">null</span>
-                      ) : (
-                        formatInr(item.unitPrice)
-                      )}
-                    </td>
-                    <td className="num">
-                      {item.amount === null ? (
-                        <span className="null-value">null</span>
-                      ) : (
-                        formatInr(item.amount)
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                {doc.lineItems.map((item, idx) => {
+                  const poMatch = compareTo?.lineItems[idx];
+                  const priceHigher =
+                    poMatch?.unitPrice !== null &&
+                    poMatch?.unitPrice !== undefined &&
+                    item.unitPrice !== null &&
+                    item.unitPrice > poMatch.unitPrice + 0.001;
+                  const qtyHigher =
+                    poMatch?.quantity !== null &&
+                    poMatch?.quantity !== undefined &&
+                    item.quantity !== null &&
+                    item.quantity > poMatch.quantity + 0.001;
+                  return (
+                    <tr
+                      key={`${item.description ?? 'item'}-${idx}`}
+                      className={priceHigher || qtyHigher ? 'row-mismatch' : undefined}
+                    >
+                      <td>{renderValue(item.description)}</td>
+                      <td className="num">
+                        {item.quantity === null ? (
+                          <span className="null-value">null</span>
+                        ) : (
+                          item.quantity
+                        )}
+                      </td>
+                      <td className="num">
+                        {item.unitPrice === null ? (
+                          <span className="null-value">null</span>
+                        ) : (
+                          formatInr(item.unitPrice)
+                        )}
+                      </td>
+                      <td className="num">
+                        {item.amount === null ? (
+                          <span className="null-value">null</span>
+                        ) : (
+                          formatInr(item.amount)
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </div>
 
-      <div className="totals-box">
+      <div className={`totals-box${totalDiff ? ' totals-mismatch' : ''}`}>
         <div className="totals-row">
           <span>Subtotal</span>
           <span className="mono">
@@ -126,7 +164,9 @@ export function DocumentCard({ title, doc }: DocumentCardProps) {
           </span>
         </div>
         <div className="totals-row totals-grand">
-          <span>Grand Total</span>
+          <span>
+            Grand Total {totalDiff && <span className="diff-tag">Differs from PO</span>}
+          </span>
           <span className="mono">
             {doc.total === null ? <span className="null-value">null</span> : formatInr(doc.total)}
           </span>

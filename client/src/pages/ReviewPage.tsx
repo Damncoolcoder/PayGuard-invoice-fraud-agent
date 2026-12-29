@@ -155,6 +155,7 @@ interface ReviewPageProps {
   onSelectInvoice: (file: File | null) => void;
   onSelectPo: (file: File | null) => void;
   onCaseCreated: (created: PublicCaseRecord) => void;
+  cases: PublicCaseRecord[];
   vendors: VendorSummary[];
   vendorsLoading: boolean;
   vendorsError: string | null;
@@ -166,6 +167,7 @@ export function ReviewPage({
   onSelectInvoice,
   onSelectPo,
   onCaseCreated,
+  cases,
   vendors,
   vendorsLoading,
   vendorsError,
@@ -227,6 +229,11 @@ export function ReviewPage({
     await runLiveExtraction(invoiceFile, poFile);
   };
 
+  const highRiskCount = cases.filter((c) => c.riskLevel === 'High').length;
+  const protectedAmount = cases
+    .filter((c) => c.status === 'Held' || c.status === 'Rejected' || c.riskLevel === 'High')
+    .reduce((sum, c) => sum + (c.invoice.total ?? 0), 0);
+
   return (
     <div className="stack">
       <div className="page-header">
@@ -235,6 +242,27 @@ export function ReviewPage({
           Upload the vendor invoice and matching purchase order. Gemini reads both documents into
           structured JSON, deterministic server rules check for fraud, and you make the final call.
         </p>
+      </div>
+
+      <div className="kpi-strip" aria-label="Pre-payment protection summary">
+        <div className="kpi-card">
+          <span className="kpi-label">Invoices Checked</span>
+          <strong className="kpi-value">{cases.length}</strong>
+        </div>
+        <div className="kpi-card kpi-card-accent">
+          <span className="kpi-label">At-Risk Value Protected</span>
+          <strong className="kpi-value mono">
+            ₹{protectedAmount.toLocaleString('en-IN')}
+          </strong>
+        </div>
+        <div className="kpi-card">
+          <span className="kpi-label">High-Risk Alerts</span>
+          <strong className="kpi-value">{highRiskCount}</strong>
+        </div>
+        <div className="kpi-card">
+          <span className="kpi-label">Deterministic Controls</span>
+          <strong className="kpi-value">8 Rules (R1–R8)</strong>
+        </div>
       </div>
 
       <ProgressSteps currentStep={currentStep} />

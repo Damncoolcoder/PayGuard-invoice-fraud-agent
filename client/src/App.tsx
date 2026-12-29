@@ -172,6 +172,7 @@ export function App() {
             onSelectInvoice={setInvoiceFile}
             onSelectPo={setPoFile}
             onCaseCreated={handleCaseCreated}
+            cases={cases}
             vendors={vendors}
             vendorsLoading={vendorsLoading}
             vendorsError={vendorsError}
