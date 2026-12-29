@@ -10,6 +10,49 @@ function formatInr(amount: number | null): string {
   })}`;
 }
 
+function csvCell(value: string | number | null | undefined): string {
+  const str = value === null || value === undefined ? '' : String(value);
+  const safe = /^[=+\-@]/.test(str) ? `'${str}` : str;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+function downloadHistoryCsv(cases: PublicCaseRecord[]): void {
+  const headers = [
+    'Case ID',
+    'Invoice No',
+    'Vendor',
+    'GSTIN',
+    'Amount (INR)',
+    'Risk Level',
+    'Flags',
+    'Decision',
+    'Decision Reason',
+    'Checked At',
+  ];
+  const rows = cases.map((c) => [
+    csvCell(c.id),
+    csvCell(c.invoice.documentNumber),
+    csvCell(c.invoice.vendorName),
+    csvCell(c.invoice.gstin),
+    csvCell(c.invoice.total),
+    csvCell(c.riskLevel),
+    csvCell(c.flags.map((f) => f.code).join('; ')),
+    csvCell(c.status),
+    csvCell(c.decisionReason),
+    csvCell(c.createdAt),
+  ]);
+  const csv = [headers.map(csvCell).join(','), ...rows.map((r) => r.join(','))].join('\r\n');
+  const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `payguard-audit-history-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
 interface HistoryPageProps {
   cases: PublicCaseRecord[];
   loading: boolean;
@@ -64,14 +107,24 @@ export function HistoryPage({
             {loading ? 'Refreshing…' : 'Refresh'}
           </button>
           {cases.length > 0 && (
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              disabled={loading || resetting}
-              onClick={handleReset}
-            >
-              {resetting ? 'Clearing…' : 'Reset Demo Cases'}
-            </button>
+            <>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={loading || resetting}
+                onClick={() => downloadHistoryCsv(cases)}
+              >
+                Export CSV
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={loading || resetting}
+                onClick={handleReset}
+              >
+                {resetting ? 'Clearing…' : 'Reset Demo Cases'}
+              </button>
+            </>
           )}
         </div>
       </div>

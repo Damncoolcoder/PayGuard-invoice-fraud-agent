@@ -11,6 +11,7 @@ import { AgentExecutionError, runInvestigationAgent } from '../services/agent.js
 import { extractDocument } from '../services/extractor.js';
 import { sanitizeErrorMessage } from '../services/gemini.js';
 import { evaluateRules } from '../services/rules.js';
+import { translateAgentContent } from '../services/translator.js';
 import { store } from '../storage/memoryStore.js';
 import { CaseRecord, CaseStatus, toPublicCase, toPublicVendor } from '../types.js';
 
@@ -310,6 +311,75 @@ apiRouter.post('/cases/:id/decision', (req, res) => {
     `[Decision] case=${updated.id.slice(0, 8)} doc=${updated.invoice.documentNumber ?? 'null'} risk=${updated.riskLevel} status=${updated.status}`
   );
   res.json({ case: toPublicCase(updated) });
+});
+
+const TranslateBodySchema = z.object({
+  language: z.enum(['hi', 'te']),
+});
+
+const translateRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, res) => {
+    res.status(429).json({
+      error: 'Too many translation requests. Please wait a few minutes and try again.',
+    });
+  },
+});
+
+apiRouter.post('/cases/:id/translate', translateRateLimiter, async (req, res) => {
+  const caseId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const existing = store.getCaseById(caseId);
+  if (!existing) {
+    res.status(404).json({ error: 'Case not found.' });
+    return;
+  }
+
+  const parsed = TranslateBodySchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid language. Supported values: "hi" (Hindi) or "te" (Telugu).' });
+    return;
+  }
+
+  if (!existing.explanation || !existing.recommendedAction || !existing.emailDraft) {
+    res.status(400).json({ error: 'No agent explanation is available to translate for this case.' });
+    return;
+  }
+
+  const { language } = parsed.data;
+  const cached = existing.translations?.[language];
+  if (cached) {
+    res.json({ language, translation: cached, cached: true });
+    return;
+  }
+
+  try {
+    const translation = await translateAgentContent(
+      {
+        explanation: existing.explanation,
+        recommendedAction: existing.recommendedAction,
+        emailDraft: existing.emailDraft,
+      },
+      language
+    );
+
+    const updated: CaseRecord = {
+      ...existing,
+      translations: {
+        ...(existing.translations ?? {}),
+        [language]: translation,
+      },
+    };
+    store.updateCase(updated);
+    console.log(`[Translate] case=${existing.id.slice(0, 8)} lang=${language} ok`);
+    res.json({ language, translation, cached: false });
+  } catch (err) {
+    const message = sanitizeErrorMessage(err);
+    const status = message.includes('GEMINI_API_KEY') ? 503 : 502;
+    res.status(status).json({ error: message });
+  }
 });
 
 apiRouter.post('/reset', (_req, res) => {

@@ -55,6 +55,14 @@ export interface AgentStep {
   resultSummary: string;
 }
 
+export type TranslationLanguage = 'hi' | 'te';
+
+export interface LocalizedAgentContent {
+  explanation: string;
+  recommendedAction: string;
+  emailDraft: string;
+}
+
 export interface CaseRecord {
   id: string;
   invoice: ExtractedDocument;
@@ -67,6 +75,7 @@ export interface CaseRecord {
   explanation: string | null;
   recommendedAction: string | null;
   emailDraft: string | null;
+  translations?: Partial<Record<TranslationLanguage, LocalizedAgentContent>>;
   status: CaseStatus;
   decisionReason: string | null;
   createdAt: string;

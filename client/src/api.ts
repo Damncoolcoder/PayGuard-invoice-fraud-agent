@@ -1,4 +1,11 @@
-import { CaseStatus, HealthResponse, PublicCaseRecord, VendorSummary } from './types';
+import {
+  CaseStatus,
+  HealthResponse,
+  LocalizedAgentContent,
+  PublicCaseRecord,
+  TranslationLanguage,
+  VendorSummary,
+} from './types';
 
 async function handleJson<T>(res: Response): Promise<T> {
   const data = await res.json().catch(() => ({}));
@@ -71,6 +78,19 @@ export async function recordDecision(
   });
   const data = await handleJson<{ case: PublicCaseRecord }>(res);
   return data.case;
+}
+
+export async function translateCaseAgent(
+  id: string,
+  language: TranslationLanguage
+): Promise<LocalizedAgentContent> {
+  const res = await fetch(`/api/cases/${encodeURIComponent(id)}/translate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ language }),
+  });
+  const data = await handleJson<{ translation: LocalizedAgentContent }>(res);
+  return data.translation;
 }
 
 export async function resetCases(): Promise<void> {

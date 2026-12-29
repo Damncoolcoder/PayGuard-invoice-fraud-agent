@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { recordDecision } from '../api';
+import { recordDecision, translateCaseAgent } from '../api';
 import { DocumentCard } from '../components/DocumentCard';
 import { RiskBadge } from '../components/RiskBadge';
-import { CaseStatus, Flag, PublicCaseRecord } from '../types';
+import { CaseStatus, Flag, PublicCaseRecord, TranslationLanguage } from '../types';
 
 const RULE_TITLES: Record<Flag['code'], string> = {
   R1: 'Duplicate Invoice',
@@ -38,6 +38,9 @@ export function ResultPage({
   const [showHighApprovePrompt, setShowHighApprovePrompt] = useState(false);
   const [reasonText, setReasonText] = useState('');
   const [copiedEmail, setCopiedEmail] = useState(false);
+  const [activeLang, setActiveLang] = useState<'en' | TranslationLanguage>('en');
+  const [translatingLang, setTranslatingLang] = useState<TranslationLanguage | null>(null);
+  const [translationError, setTranslationError] = useState<string | null>(null);
 
   useEffect(() => {
     setSavingDecision(null);
@@ -46,6 +49,9 @@ export function ResultPage({
     setShowHighApprovePrompt(false);
     setReasonText(caseRecord?.decisionReason ?? '');
     setCopiedEmail(false);
+    setActiveLang('en');
+    setTranslatingLang(null);
+    setTranslationError(null);
   }, [caseRecord?.id]);
 
   if (loading) {
@@ -132,16 +138,59 @@ export function ResultPage({
     void submitDecision('Approved', reasonText);
   };
 
-  const handleCopyEmail = async () => {
-    if (!caseRecord.emailDraft) return;
+  const displayedExplanation =
+    activeLang === 'en'
+      ? caseRecord.explanation
+      : caseRecord.translations?.[activeLang]?.explanation ?? caseRecord.explanation;
+  const displayedAction =
+    activeLang === 'en'
+      ? caseRecord.recommendedAction
+      : caseRecord.translations?.[activeLang]?.recommendedAction ?? caseRecord.recommendedAction;
+  const displayedEmail =
+    activeLang === 'en'
+      ? caseRecord.emailDraft
+      : caseRecord.translations?.[activeLang]?.emailDraft ?? caseRecord.emailDraft;
+
+  const handleSelectLanguage = async (lang: 'en' | TranslationLanguage) => {
+    setTranslationError(null);
+    if (lang === 'en') {
+      setActiveLang('en');
+      return;
+    }
+    if (caseRecord.translations?.[lang]) {
+      setActiveLang(lang);
+      return;
+    }
+    setTranslatingLang(lang);
     try {
-      await navigator.clipboard.writeText(caseRecord.emailDraft);
+      const translated = await translateCaseAgent(caseRecord.id, lang);
+      const updated: PublicCaseRecord = {
+        ...caseRecord,
+        translations: {
+          ...(caseRecord.translations ?? {}),
+          [lang]: translated,
+        },
+      };
+      onCaseUpdated(updated);
+      setActiveLang(lang);
+    } catch (err) {
+      setTranslationError(
+        err instanceof Error ? err.message : 'Translation failed. Showing English version.'
+      );
+    } finally {
+      setTranslatingLang(null);
+    }
+  };
+
+  const handleCopyEmail = async () => {
+    if (!displayedEmail) return;
+    try {
+      await navigator.clipboard.writeText(displayedEmail);
       setCopiedEmail(true);
       setTimeout(() => setCopiedEmail(false), 2500);
     } catch {
-      // Fallback copy for browsers without clipboard permission
       const textarea = document.createElement('textarea');
-      textarea.value = caseRecord.emailDraft;
+      textarea.value = displayedEmail;
       textarea.style.position = 'fixed';
       textarea.style.opacity = '0';
       document.body.appendChild(textarea);
@@ -328,13 +377,49 @@ export function ResultPage({
 
       {/* Agent Investigation & Draft Verification Email */}
       <section className="card stack" aria-label="Agent investigation">
-        <div>
-          <h3 className="section-title">Agent Investigation &amp; Verification Email</h3>
-          <p className="section-subtitle" style={{ marginBottom: 0 }}>
-            Gemini runs read-only tool lookups (max 5 calls) after server rules finish. Text inside
-            documents is treated strictly as data, never as instructions.
-          </p>
+        <div className="agent-section-header">
+          <div>
+            <h3 className="section-title">Agent Investigation &amp; Verification Email</h3>
+            <p className="section-subtitle" style={{ marginBottom: 0 }}>
+              Gemini runs read-only tool lookups (max 5 calls) after server rules finish. Text inside
+              documents is treated strictly as data, never as instructions.
+            </p>
+          </div>
+          {caseRecord.explanation && (
+            <div className="lang-toggle" role="group" aria-label="Explanation language">
+              <button
+                type="button"
+                className={`lang-btn${activeLang === 'en' ? ' active' : ''}`}
+                disabled={translatingLang !== null}
+                onClick={() => void handleSelectLanguage('en')}
+              >
+                English
+              </button>
+              <button
+                type="button"
+                className={`lang-btn${activeLang === 'hi' ? ' active' : ''}`}
+                disabled={translatingLang !== null}
+                onClick={() => void handleSelectLanguage('hi')}
+              >
+                {translatingLang === 'hi' ? 'Translating…' : 'हिंदी'}
+              </button>
+              <button
+                type="button"
+                className={`lang-btn${activeLang === 'te' ? ' active' : ''}`}
+                disabled={translatingLang !== null}
+                onClick={() => void handleSelectLanguage('te')}
+              >
+                {translatingLang === 'te' ? 'Translating…' : 'తెలుగు'}
+              </button>
+            </div>
+          )}
         </div>
+
+        {translationError && (
+          <div className="alert alert-error" role="alert">
+            <strong>Translation error:</strong> {translationError}
+          </div>
+        )}
 
         {caseRecord.agentError && (
           <div className="alert alert-error" role="alert">
@@ -365,27 +450,34 @@ export function ResultPage({
           )}
         </div>
 
-        {caseRecord.explanation && (
+        {displayedExplanation && (
           <div className="agent-summary-grid">
             <div className="agent-box">
-              <h4 className="subsection-title">Plain-English Explanation</h4>
-              <p className="agent-text">{caseRecord.explanation}</p>
+              <h4 className="subsection-title">
+                Plain-English Explanation
+                {activeLang === 'hi' ? ' (हिंदी)' : activeLang === 'te' ? ' (తెలుగు)' : ''}
+              </h4>
+              <p className="agent-text">{displayedExplanation}</p>
             </div>
-            {caseRecord.recommendedAction && (
+            {displayedAction && (
               <div className="agent-box agent-box-action">
-                <h4 className="subsection-title">Recommended Action</h4>
-                <p className="agent-text">{caseRecord.recommendedAction}</p>
+                <h4 className="subsection-title">
+                  Recommended Action
+                  {activeLang === 'hi' ? ' (हिंदी)' : activeLang === 'te' ? ' (తెలుగు)' : ''}
+                </h4>
+                <p className="agent-text">{displayedAction}</p>
               </div>
             )}
           </div>
         )}
 
-        {caseRecord.emailDraft && (
+        {displayedEmail && (
           <div className="email-draft-card">
             <div className="email-draft-header">
               <div>
                 <h4 className="subsection-title" style={{ marginBottom: 2 }}>
                   Draft Vendor Verification Email (Not Sent)
+                  {activeLang === 'hi' ? ' · हिंदी' : activeLang === 'te' ? ' · తెలుగు' : ''}
                 </h4>
                 <p className="dropzone-hint" style={{ margin: 0 }}>
                   Draft only — PayGuard never sends emails. Verify any bank change via a phone
@@ -400,7 +492,7 @@ export function ResultPage({
                 {copiedEmail ? 'Copied!' : 'Copy Email'}
               </button>
             </div>
-            <pre className="email-draft-body">{caseRecord.emailDraft}</pre>
+            <pre className="email-draft-body">{displayedEmail}</pre>
           </div>
         )}
       </section>
